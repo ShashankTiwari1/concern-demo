@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concern Ticket Closure | M&M Dealer Portal</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --brand-red:    #C0272D;
+      --brand-dark:   #1A1A2E;
+      --bg:           #F0F2F5;
+      --card-bg:      #FFFFFF;
+      --border:       #E2E6ED;
+      --text-main:    #111827;
+      --text-muted:   #6B7280;
+      --text-label:   #374151;
+      --success:      #059669;
+      --success-bg:   #ECFDF5;
+      --warn:         #D97706;
+      --warn-bg:      #FFFBEB;
+      --radius:       10px;
+      --shadow:       0 1px 8px rgba(0,0,0,.07);
+      --sidebar-w:    268px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--brand-dark);
+      color: #fff;
+      height: 56px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    }
+    .logo-mark {
+      width: 32px; height: 32px;
+      background: var(--brand-red);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 15px; color: #fff;
+      flex-shrink: 0;
+    }
+    .header-title  { font-size: 14px; font-weight: 700; }
+    .header-sub    { font-size: 11px; color: #9CA3AF; margin-top: 1px; }
+    .header-badge  {
+      margin-left: auto;
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: #D1D5DB;
+    }
+
+    /* ── Page switching ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ═══════════════════════════════
+       REVIEW PAGE — split layout
+    ════════════════════════════════ */
+    #page-review.active { display: flex; flex-direction: column; }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      min-height: calc(100vh - 56px);
+      align-items: start;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      background: var(--card-bg);
+      border-right: 1px solid var(--border);
+      position: sticky;
+      top: 56px;
+      height: calc(100vh - 56px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 16px;
+      gap: 0;
+    }
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+
+    .sb-ticket-number {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--brand-red);
+      background: #FFF1F1;
+      border: 1px solid #FECACA;
+      border-radius: 7px;
+      padding: 8px 12px;
+      text-align: center;
+      letter-spacing: .5px;
+      margin-bottom: 14px;
+    }
+
+    .sb-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: var(--text-muted);
+      margin: 14px 0 6px;
+    }
+    .sb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid #F3F4F6;
+      font-size: 12.5px;
+      gap: 8px;
+    }
+    .sb-row:last-of-type { border-bottom: none; }
+    .sb-key   { color: var(--text-muted); flex-shrink: 0; }
+    .sb-val   { font-weight: 600; color: var(--text-main); text-align: right; font-size: 12px; }
+    .sb-val.mono { font-family: monospace; color: var(--brand-red); font-size: 11.5px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+    }
+    .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge-pending { background: #FEF3C7; color: #92400E; }
+    .badge-high    { background: #FEE2E2; color: #991B1B; }
+    .badge-medium  { background: #FEF9C3; color: #854D0E; }
+    .badge-low     { background: #DCFCE7; color: #166534; }
+    .badge-closed  { background: #D1FAE5; color: #065F46; }
+
+    /* SLA meter */
+    .sla-block {
+      background: var(--success-bg);
+      border: 1px solid #A7F3D0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 14px;
+    }
+    .sla-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .sla-time   { font-size: 16px; font-weight: 800; color: var(--success); }
+    .sla-target { font-size: 11px; color: var(--success); opacity: .75; }
+    .sla-bar-bg {
+      height: 6px; background: #A7F3D0; border-radius: 4px; overflow: hidden; margin-bottom: 5px;
+    }
+    .sla-bar-fill {
+      height: 100%; background: var(--success); border-radius: 4px;
+      width: 85%; /* 3h25m / 4h = 85% */
+      transition: width .8s ease;
+    }
+    .sla-note { font-size: 11px; color: var(--success); font-weight: 600; }
+
+    /* Sidebar action buttons */
+    .sidebar-actions {
+      margin-top: auto;
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-approve-sb {
+      background: var(--brand-red);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-approve-sb:hover   { opacity: .9; }
+    .btn-approve-sb:active  { transform: scale(.97); }
+    .btn-revision-sb {
+      background: #fff;
+      color: var(--text-muted);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-revision-sb:hover { background: #F9FAFB; color: var(--text-main); }
+
+    /* ── Main content ── */
+    .main-content {
+      padding: 22px 22px 40px;
+    }
+
+    .page-header { margin-bottom: 16px; }
+    .page-header h1 { font-size: 19px; font-weight: 800; color: var(--text-main); }
+    .page-header p  { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+    .info-banner {
+      background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+      border: 1px solid #BFDBFE;
+      border-radius: 8px;
+      padding: 11px 14px;
+      display: flex; align-items: flex-start; gap: 9px;
+      font-size: 12.5px; color: #1E40AF;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+    .info-banner svg { flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Sections grid ── */
+    .sections-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .section-card.full-span { grid-column: 1 / -1; }
+
+    .section-head {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #FAFBFD;
+    }
+    .section-icon {
+      width: 28px; height: 28px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0;
+    }
+    .section-title { font-size: 13.5px; font-weight: 700; }
+    .section-desc  { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+    /* Fields inside a section */
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .field-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+    .field-item:nth-child(even)             { border-right: none; }
+    .field-item.span2                       { grid-column: 1 / -1; border-right: none; }
+    /* remove bottom border on last row */
+    .field-item:last-child                  { border-bottom: none; }
+    .field-item.span2:last-child            { border-bottom: none; }
+    .field-grid > .field-item:nth-last-child(-n+2):not(.span2) { border-bottom: none; }
+
+    .field-label {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .field-value        { font-size: 13.5px; font-weight: 500; color: var(--text-main); line-height: 1.5; }
+    .field-value.mono   { font-family: monospace; font-size: 12.5px; color: var(--brand-red); font-weight: 700; }
+    .field-value.prose  { font-size: 13px; color: #1E293B; line-height: 1.65; }
+
+    .text-block {
+      background: #F8FAFF;
+      border: 1px solid #E0E7FF;
+      border-radius: 7px;
+      padding: 11px 13px;
+      font-size: 13px;
+      color: #1E293B;
+      line-height: 1.65;
+    }
+    .text-block.rca        { background: #F8FAFF; border-color: #C7D2FE; }
+    .text-block.resolution { background: #F0FDF4; border-color: #A7F3D0; }
+    .text-block.verbatim {
+      background: #FFFBEB;
+      border-color: #FDE68A;
+      font-style: italic;
+      color: #44403C;
+    }
+
+    .timer-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--success-bg); color: var(--success);
+      border: 1px solid #A7F3D0;
+      padding: 4px 11px; border-radius: 999px;
+      font-size: 13px; font-weight: 700;
+    }
+    .source-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #EEF2FF; color: #3730A3;
+      border: 1px solid #C7D2FE;
+      padding: 3px 10px; border-radius: 6px;
+      font-size: 12.5px; font-weight: 600;
+    }
+    .cat-chip {
+      display: inline-flex; align-items: center;
+      background: #FFFBEB; color: #92400E;
+      border: 1px solid #FDE68A;
+      padding: 3px 10px; border-radius: 6px;
+      font-size: 12.5px; font-weight: 600;
+    }
+
+    /* ═══════════════════════════════
+       SUCCESS PAGE
+    ════════════════════════════════ */
+    #page-success.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 56px);
+      padding: 40px 20px;
+    }
+    .success-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.1);
+      padding: 44px 36px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+    }
+    .success-icon-wrap {
+      width: 76px; height: 76px;
+      background: var(--success-bg);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 22px;
+      animation: popIn .45s cubic-bezier(.34,1.56,.64,1) both;
+    }
+    @keyframes popIn {
+      from { transform: scale(0); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+    .success-card h2  { font-size: 21px; font-weight: 800; margin-bottom: 9px; }
+    .success-card > p { font-size: 13.5px; color: var(--text-muted); line-height: 1.6; }
+
+    .success-meta {
+      margin: 22px 0 0;
+      background: #F9FAFB;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      text-align: left;
+    }
+    .sm-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 15px;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sm-row:last-child { border-bottom: none; }
+    .sm-row .sk { color: var(--text-muted); }
+    .sm-row .sv { font-weight: 600; }
+    .closed-badge {
+      background: var(--success-bg); color: var(--success);
+      border: 1px solid #A7F3D0;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 700;
+    }
+    .sla-ok-note {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      font-size: 12px; color: var(--success);
+      margin-top: 14px; font-weight: 600;
+    }
+    .btn-back {
+      margin-top: 22px;
+      background: var(--brand-dark);
+      color: #fff;
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn-back:hover { opacity: .85; }
+
+    /* ═══════════════════════════════
+       REVISION PAGE
+    ════════════════════════════════ */
+    #page-revision.active {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: calc(100vh - 56px);
+      padding: 40px 20px 60px;
+    }
+    .revision-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.08);
+      max-width: 560px;
+      width: 100%;
+      overflow: hidden;
+    }
+    .revision-header {
+      background: var(--warn-bg);
+      border-bottom: 1px solid #FDE68A;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .revision-icon {
+      width: 40px; height: 40px;
+      background: #FEF3C7;
+      border: 1px solid #FDE68A;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .revision-header h2  { font-size: 16px; font-weight: 800; }
+    .revision-header p   { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .revision-body { padding: 24px; }
+
+    .ticket-ref-bar {
+      background: #F9FAFB;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ticket-ref-bar span:last-child {
+      font-family: monospace;
+      font-weight: 700;
+      color: var(--brand-red);
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .check-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 13px;
+      background: #F9FAFB;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: border-color .15s, background .15s;
+    }
+    .check-item:has(input:checked) {
+      background: #FFF7ED;
+      border-color: #FDE68A;
+    }
+    .check-item input { accent-color: var(--warn); width: 15px; height: 15px; cursor: pointer; }
+
+    .urgency-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+    .radio-card {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 13px;
+      background: #F9FAFB;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: border-color .15s, background .15s;
+    }
+    .radio-card:has(input:checked) { background: #FFF7ED; border-color: #FDE68A; }
+    .radio-card input { accent-color: var(--warn); width: 15px; height: 15px; cursor: pointer; }
+
+    .form-textarea {
+      width: 100%;
+      min-height: 100px;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-family: inherit;
+      color: var(--text-main);
+      resize: vertical;
+      outline: none;
+      transition: border-color .15s;
+      margin-bottom: 4px;
+    }
+    .form-textarea:focus { border-color: #FDE68A; background: #FFFBEB; }
+    .form-hint { font-size: 11.5px; color: var(--text-muted); margin-bottom: 20px; }
+
+    .revision-actions { display: flex; gap: 10px; }
+    .btn-send {
+      flex: 1;
+      background: var(--warn);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-send:hover  { opacity: .9; }
+    .btn-send:active { transform: scale(.97); }
+    .btn-cancel-rev {
+      background: #fff;
+      color: var(--text-muted);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-cancel-rev:hover { background: #F3F4F6; color: var(--text-main); }
+
+    /* revision sent state */
+    .revision-sent {
+      display: none;
+      text-align: center;
+      padding: 36px 24px 28px;
+    }
+    .revision-sent.visible { display: block; }
+    .sent-icon {
+      width: 64px; height: 64px;
+      background: #FFFBEB;
+      border: 2px solid #FDE68A;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 28px;
+      animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both;
+    }
+    .revision-sent h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .revision-sent p  { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; }
+    .sent-meta {
+      background: #F9FAFB;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      text-align: left;
+      margin-bottom: 20px;
+    }
+    .sent-meta b { color: var(--text-main); }
+
+    /* ── Responsive ── */
+    @media (max-width: 760px) {
+      :root { --sidebar-w: 100%; }
+
+      .split-layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .sidebar-actions { margin-top: 16px; flex-direction: row; }
+      .btn-approve-sb, .btn-revision-sb { flex: 1; }
+
+      .sections-grid { grid-template-columns: 1fr; }
+      .section-card.full-span { grid-column: auto; }
+      .main-content { padding: 16px 14px 30px; }
+    }
+
+    @media (max-width: 500px) {
+      .field-grid       { grid-template-columns: 1fr; }
+      .field-item       { border-right: none !important; }
+      .field-item:nth-last-child(-n+2) { border-bottom: 1px solid var(--border); }
+      .field-item:last-child { border-bottom: none; }
+      .urgency-row      { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     HEADER (shared across all pages)
+══════════════════════════════════════ -->
+<header>
+  <div class="logo-mark">M</div>
+  <div>
+    <div class="header-title">Dealer Management System — Concern</div>
+    <div class="header-sub">Mahindra &amp; Mahindra — Pre-Sales CRM</div>
+  </div>
+  <div class="header-badge">Concern Management</div>
+</header>
+
+
+<!-- ══════════════════════════════════════
+     PAGE 1 — REVIEW
+══════════════════════════════════════ -->
+<div id="page-review" class="page active">
+  <div class="split-layout">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="sb-section-label">Ticket</div>
+      <div class="sb-ticket-number" id="sb-ticket-number">TKT-2025-MH-03847</div>
+
+      <div class="sb-section-label">Classification</div>
+      <div class="sb-row">
+        <span class="sb-key">Status</span>
+        <span><span class="badge badge-pending"><span class="badge-dot"></span>Pending</span></span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Priority</span>
+        <span><span class="badge badge-medium"><span class="badge-dot"></span>Medium</span></span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Category</span>
+        <span class="sb-val">Dealer Handling</span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Channel</span>
+        <span class="sb-val">Portal</span>
+      </div>
+
+      <div class="sb-section-label">Timeline</div>
+      <div class="sb-row">
+        <span class="sb-key">Raised</span>
+        <span class="sb-val">14 May 2025<br>03:22 PM IST</span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Dealer</span>
+        <span class="sb-val mono">MH-MUM-017</span>
+      </div>
+
+      <div class="sb-section-label">SLA</div>
+      <div class="sla-block">
+        <div class="sla-header">
+          <span class="sla-time">3 hr 25 min</span>
+          <span class="sla-target">Target: &lt;4 hrs</span>
+        </div>
+        <div class="sla-bar-bg">
+          <div class="sla-bar-fill"></div>
+        </div>
+        <div class="sla-note">✓ Within SLA</div>
+      </div>
+
+      <div class="sidebar-actions">
+        <button class="btn-approve-sb" onclick="showPage('success')">
+          <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          Approve &amp; Close
+        </button>
+        <button class="btn-revision-sb" onclick="showPage('revision')">
+          ↩ Request Revision
+        </button>
+      </div>
+
+    </aside><!-- /sidebar -->
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+      <div class="page-header">
+        <h1>Concern Ticket Review</h1>
+        <p>Review the details below and approve to close the concern.</p>
+      </div>
+
+      <div class="sections-grid" id="sections-container"></div>
+    </main>
+
+  </div>
+</div><!-- /page-review -->
+
+
+<!-- ══════════════════════════════════════
+     PAGE 2 — SUCCESS
+══════════════════════════════════════ -->
+<div id="page-success" class="page">
+  <div class="success-card">
+    <div class="success-icon-wrap">
+      <svg width="38" height="38" fill="none" viewBox="0 0 24 24" stroke="#059669" stroke-width="2.5">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+    </div>
+    <h2>Concern Successfully Closed</h2>
+    <p>The concern has been reviewed, approved, and marked as <strong>Closed</strong>. A confirmation notification has been dispatched to the dealer and customer.</p>
+
+    <div class="success-meta" id="success-meta">
+      <!-- populated by JS -->
+    </div>
+
+    <div class="sla-ok-note">
+      <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+      Resolved in 3 hr 25 min — within the 4-hour SLA
+    </div>
+
+    <button class="btn-back" onclick="showPage('review')">← Back to Portal</button>
+  </div>
+</div><!-- /page-success -->
+
+
+<!-- ══════════════════════════════════════
+     PAGE 3 — REVISION REQUEST
+══════════════════════════════════════ -->
+<div id="page-revision" class="page">
+  <div class="revision-card">
+
+    <div class="revision-header">
+      <div class="revision-icon">✏️</div>
+      <div>
+        <h2>Request Revision</h2>
+        <p>Flag the sections that need correction and add your remarks.</p>
+      </div>
+    </div>
+
+    <!-- Form state -->
+    <div id="revision-form" class="revision-body">
+
+      <div class="ticket-ref-bar">
+        <span>Requesting revision for:</span>
+        <span>TKT-2025-MH-03847</span>
+      </div>
+
+      <label class="form-label">Sections requiring revision</label>
+      <div class="check-group" id="revision-sections">
+        <!-- populated by JS from SECTIONS config -->
+      </div>
+
+      <label class="form-label">Urgency</label>
+      <div class="urgency-row">
+        <label class="radio-card">
+          <input type="radio" name="urgency" value="normal" checked />
+          Normal — within 24 hrs
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="urgency" value="urgent" />
+          Urgent — within 4 hrs
+        </label>
+      </div>
+
+      <label class="form-label">Remarks / Reason for revision</label>
+      <textarea class="form-textarea" id="revision-remarks"
+        placeholder="Describe what needs to be corrected or verified…"></textarea>
+      <div class="form-hint">Your remarks will be sent to the dealer team along with the flagged sections.</div>
+
+      <div class="revision-actions">
+        <button class="btn-cancel-rev" onclick="showPage('review')">Cancel</button>
+        <button class="btn-send" onclick="submitRevision()">
+          <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          Send Revision Request
+        </button>
+      </div>
+
+    </div><!-- /revision-form -->
+
+    <!-- Sent state -->
+    <div id="revision-sent" class="revision-sent">
+      <div class="sent-icon">📨</div>
+      <h3>Revision Request Sent</h3>
+      <p>The dealer team has been notified with your flagged sections and remarks. The ticket will reappear in your queue once corrections are submitted.</p>
+      <div class="sent-meta" id="sent-meta"><!-- populated by JS --></div>
+      <button class="btn-back" style="margin-top:0" onclick="showPage('review')">← Back to Review</button>
+    </div>
+
+  </div>
+</div><!-- /page-revision -->
+
+
+<!-- ══════════════════════════════════════
+     DATA CONFIG
+     ─────────────────────────────────────
+     Edit `CONCERN_DATA.sections` to change
+     pre-filled values or add/remove fields.
+
+     Field types:
+       "text"     — plain value
+       "textarea" — text block (use variant: "rca"|"resolution"|"verbatim")
+       "badge"    — colored status badge (variant: "pending"|"high"|"medium"|"low")
+       "chip"     — inline pill (variant: "source"|"category")
+       "timer"    — green time chip
+
+     Set fullWidth: true  → field spans both columns in its section.
+     Set fullSpan: true   → entire section spans both section columns.
+══════════════════════════════════════ -->
+<script>
+const CONCERN_DATA = {
+
+  successRows: [
+    ["Ticket Number",  "TKT-2025-MH-03847"],
+    ["Concern Title",  "Inadequate Test Drive — Sales SOP Breach"],
+    ["Approved By",    "Logged-in Approver (Portal)"],
+    ["Approved At",    ""],    // filled at runtime
+    ["Dealer Notified","MH-MUM-017 — WhatsApp + Email"],
+    ["Status",         "CLOSED"],
+  ],
+
+  sections: [
+
+    /* ── 1. Concern Overview ── */
+    {
+      id: "overview",
+      title: "Concern Overview",
+      icon: "🎫", iconBg: "#FEF3C7",
+      description: "Core ticket details and classification",
+      fullSpan: true,
+      fields: [
+        {
+          id: "ticket_number", label: "Ticket Number",
+          value: "TKT-2025-MH-03847", type: "text", mono: true,
+        },
+        {
+          id: "concern_title", label: "Concern Title",
+          value: "Inadequate Test Drive Experience — Sales SOP Breach",
+          type: "text",
+        },
+        {
+          id: "category", label: "Concern Category",
+          value: "Dealer Handling", type: "chip", variant: "category",
+        },
+        {
+          id: "priority", label: "Priority Level",
+          value: "Medium", type: "badge", variant: "medium",
+        },
+        {
+          id: "date_raised", label: "Date & Time Raised",
+          value: "14 May 2025, 03:22 PM IST", type: "text",
+        },
+        {
+          id: "source_channel", label: "Source Channel",
+          value: "Customer Portal", type: "chip", variant: "source",
+        },
+        {
+          id: "concern_description", label: "Concern Description",
+          value: "Customer booked a test drive for the XUV 3XO AX7 L Turbo via the Mahindra portal. Upon arrival at the showroom, the test drive was limited to a 5-minute loop in the dealership parking area. The assigned sales executive was engaged on a personal call throughout, failed to brief the customer on key features, and denied the request for the standard highway stretch.",
+          type: "textarea", fullWidth: true,
+        },
+        {
+          id: "status", label: "Status",
+          value: "Pending Approval", type: "badge", variant: "pending",
+        },
+        // ADD NEW OVERVIEW FIELDS HERE
+      ],
+    },
+
+    /* ── 2. Customer Profile ── */
+    {
+      id: "customer",
+      title: "Customer Profile",
+      icon: "👤", iconBg: "#F5F3FF",
+      description: "Prospective buyer details",
+      fullSpan: false,
+      fields: [
+        {
+          id: "customer_name", label: "Customer Name",
+          value: "Ms. Priya Nair", type: "text",
+        },
+        {
+          id: "customer_city", label: "City",
+          value: "Mumbai, Maharashtra", type: "text",
+        },
+        {
+          id: "vehicle_interest", label: "Vehicle of Interest",
+          value: "XUV 3XO — AX7 L Turbo", type: "text",
+        },
+        {
+          id: "preferred_color", label: "Preferred Colour",
+          value: "Mystic Copper", type: "text",
+        },
+        {
+          id: "td_slot_booked", label: "Test Drive Slot Booked",
+          value: "14 May 2025, 02:30 PM IST", type: "text",
+        },
+        {
+          id: "previous_mahindra", label: "Previous Mahindra Owner",
+          value: "Yes — KUV100 (2019)", type: "text",
+        },
+        // ADD NEW CUSTOMER FIELDS HERE
+      ],
+    },
+
+    /* ── 3. Dealer & Sales Team ── */
+    {
+      id: "dealer",
+      title: "Dealer & Sales Team",
+      icon: "🏢", iconBg: "#F0FDF4",
+      description: "Assigned dealership and executive details",
+      fullSpan: false,
+      fields: [
+        {
+          id: "dealer_code", label: "Dealer Code",
+          value: "MH-MUM-017", type: "text", mono: true,
+        },
+        {
+          id: "dealer_name", label: "Showroom Name",
+          value: "Mahindra World City — Andheri West", type: "text",
+        },
+        {
+          id: "sales_exec", label: "Sales Executive",
+          value: "Kartik Bansal (SE: MUM017-SE-04)", type: "text",
+        },
+        {
+          id: "showroom_mgr", label: "Showroom Manager",
+          value: "Sunita Rao (SM: MUM017-MGR)", type: "text",
+        },
+        {
+          id: "dealer_city", label: "Location",
+          value: "Andheri West, Mumbai — 400053", type: "text",
+        },
+        {
+          id: "td_vehicle", label: "Test Drive Vehicle",
+          value: "Stock Unit — Lot No. 07 (Parking limited)", type: "text",
+        },
+        // ADD NEW DEALER FIELDS HERE
+      ],
+    },
+
+    /* ── 4. Customer Verbatim ── */
+    {
+      id: "verbatim",
+      title: "Customer's Verbatim",
+      icon: "💬", iconBg: "#FFFBEB",
+      description: "Customer's exact statement as reported on the portal",
+      fullSpan: true,
+      fields: [
+        {
+          id: "verbatim_text", label: "Statement",
+          value: "\"I had booked my test drive slot two days in advance through your website. When I reached the showroom, the executive handed me the keys and barely came along. The drive lasted less than 5 minutes and was just inside the parking lot — I was not allowed on the road or the highway despite asking twice. The executive was on his phone the entire time and did not explain a single feature of the car. I have owned a KUV100 and expected much better from Mahindra. This experience has made me reconsider my decision.\"",
+          type: "textarea", variant: "verbatim", fullWidth: true,
+        },
+        // ADD NEW VERBATIM FIELDS HERE
+      ],
+    },
+
+    /* ── 5. Root Cause Analysis ── */
+    {
+      id: "rca",
+      title: "Root Cause Analysis",
+      icon: "🔍", iconBg: "#EFF6FF",
+      description: "Investigation conducted by the dealer team",
+      fullSpan: true,
+      fields: [
+        {
+          id: "investigated_by", label: "Investigated By",
+          value: "Showroom Manager — Sunita Rao (SM: MUM017-MGR)", type: "text",
+        },
+        {
+          id: "investigation_date", label: "Investigation Date",
+          value: "14 May 2025, 04:00 PM IST", type: "text",
+        },
+        {
+          id: "rca_finding", label: "Root Cause",
+          value: "Sales executive MUM017-SE-04 was simultaneously handling three walk-in customers with no queue delegation in place. The dedicated test drive vehicle was under scheduled servicing that day, leaving only a stock parking-lot unit available. No pre-visit preparation or feature briefing was conducted. Standard test drive protocol (Form TD-02: 20-min route including city roads and expressway stretch) was not followed. Failure category: Process Non-Compliance + Resource Planning.",
+          type: "textarea", variant: "rca", fullWidth: true,
+        },
+        // ADD NEW RCA FIELDS HERE
+      ],
+    },
+
+    /* ── 6. Resolution & Closure ── */
+    {
+      id: "resolution",
+      title: "Resolution & Closure",
+      icon: "✅", iconBg: "#F0FDF4",
+      description: "Actions taken and outcome",
+      fullSpan: true,
+      fields: [
+        {
+          id: "resolution_action", label: "Resolution Actions Taken",
+          value: "1. Showroom Manager (Sunita Rao) personally called the customer, offered a formal apology, and re-invited for a priority test drive.\n2. Priority slot allocated: 15 May 2025, 11:00 AM with a dedicated demo vehicle (XUV 3XO AX7 L Turbo — Mystic Copper).\n3. 25-minute test drive conducted by Senior Sales Consultant including city roads + expressway stretch.\n4. Full feature walkthrough: ADAS suite, panoramic sunroof, wireless charging, 6 airbags, AdrenoX infotainment.\n5. Sales executive MUM017-SE-04 issued a formal warning letter; mandatory refresher on TD-02 SOP scheduled for 20 May 2025.",
+          type: "textarea", variant: "resolution", fullWidth: true,
+        },
+        {
+          id: "customer_outcome", label: "Customer Outcome",
+          value: "Customer satisfied — rated 4.8 / 5 on post-visit portal survey. Booking discussion initiated.", type: "text",
+        },
+        {
+          id: "followup_action", label: "Follow-up Action",
+          value: "SE refresher training on TD-02 SOP — 20 May 2025", type: "text",
+        },
+        {
+          id: "time_resolved", label: "Resolution Time",
+          value: "3 hr 25 min", type: "timer",
+        },
+        {
+          id: "sla_target", label: "SLA Target",
+          value: "< 4 hours", type: "text",
+        },
+        // ADD NEW RESOLUTION FIELDS HERE
+      ],
+    },
+
+  ], // end sections
+
+}; // end CONCERN_DATA
+
+
+/* ══════════════════════════════════════
+   RENDERER
+══════════════════════════════════════ */
+
+function renderFieldValue(field) {
+  switch (field.type) {
+    case "badge":
+      return `<span class="badge badge-${field.variant || 'pending'}">
+                <span class="badge-dot"></span>${field.value}
+              </span>`;
+    case "chip":
+      if (field.variant === "source")   return `<span class="source-chip">🌐 ${field.value}</span>`;
+      if (field.variant === "category") return `<span class="cat-chip">🏷 ${field.value}</span>`;
+      return `<span class="source-chip">${field.value}</span>`;
+    case "timer":
+      return `<span class="timer-chip">
+        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+        ${field.value} ✓
+      </span>`;
+    case "textarea":
+      return `<div class="text-block ${field.variant || ''}">${field.value.replace(/\n/g, '<br>')}</div>`;
+    default: {
+      const cls = field.mono ? "field-value mono" : "field-value";
+      return `<span class="${cls}">${field.value}</span>`;
+    }
+  }
+}
+
+function renderField(field) {
+  const spanClass = field.fullWidth ? " span2" : "";
+  return `
+    <div class="field-item${spanClass}">
+      <div class="field-label">${field.label}</div>
+      ${renderFieldValue(field)}
+    </div>`;
+}
+
+function renderSection(section) {
+  const spanClass = section.fullSpan ? " full-span" : "";
+  const fieldsHtml = section.fields.map(renderField).join("");
+  return `
+    <div class="section-card${spanClass}">
+      <div class="section-head">
+        <div class="section-icon" style="background:${section.iconBg}">${section.icon}</div>
+        <div>
+          <div class="section-title">${section.title}</div>
+          <div class="section-desc">${section.description}</div>
+        </div>
+      </div>
+      <div class="field-grid">${fieldsHtml}</div>
+    </div>`;
+}
+
+function renderRevisionSections() {
+  const container = document.getElementById("revision-sections");
+  container.innerHTML = CONCERN_DATA.sections.map(s => `
+    <label class="check-item">
+      <input type="checkbox" name="rev_section" value="${s.id}" />
+      ${s.icon} ${s.title}
+    </label>`).join("");
+}
+
+function buildSuccessMeta() {
+  const now = new Date().toLocaleString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: true,
+  }) + " IST";
+
+  return CONCERN_DATA.successRows.map(([k, v]) => {
+    const val = v === "" ? now : v;
+    const display = k === "Status"
+      ? `<span class="closed-badge">● Closed</span>`
+      : `<span class="sv">${val}</span>`;
+    return `<div class="sm-row"><span class="sk">${k}</span>${display}</div>`;
+  }).join("");
+}
+
+/* ══════════════════════════════════════
+   PAGE NAVIGATION
+══════════════════════════════════════ */
+
+function showPage(name) {
+  // hide all
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  // show target
+  document.getElementById(`page-${name}`).classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  if (name === "success") {
+    document.getElementById("success-meta").innerHTML = buildSuccessMeta();
+  }
+  if (name === "revision") {
+    // reset form state
+    document.getElementById("revision-form").style.display = "block";
+    document.getElementById("revision-sent").classList.remove("visible");
+    document.getElementById("revision-remarks").value = "";
+    document.querySelectorAll("input[name='rev_section']").forEach(c => c.checked = false);
+    document.querySelectorAll("input[name='urgency']").forEach((r, i) => r.checked = i === 0);
+  }
+}
+
+function submitRevision() {
+  const checked = [...document.querySelectorAll("input[name='rev_section']:checked")]
+    .map(c => c.parentElement.textContent.trim());
+  const urgency = document.querySelector("input[name='urgency']:checked")?.value;
+  const remarks = document.getElementById("revision-remarks").value.trim();
+
+  if (checked.length === 0) {
+    alert("Please select at least one section that requires revision.");
+    return;
+  }
+
+  const sections  = checked.join(", ");
+  const urgLabel  = urgency === "urgent" ? "Urgent (within 4 hrs)" : "Normal (within 24 hrs)";
+  const timestamp = new Date().toLocaleString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: true,
+  }) + " IST";
+
+  document.getElementById("sent-meta").innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div><b>Flagged Sections:</b> ${sections}</div>
+      <div><b>Urgency:</b> ${urgLabel}</div>
+      <div><b>Remarks:</b> ${remarks || "—"}</div>
+      <div><b>Sent At:</b> ${timestamp}</div>
+      <div><b>Notified:</b> SE Kartik Bansal + SM Sunita Rao via Portal &amp; Email</div>
+    </div>`;
+
+  document.getElementById("revision-form").style.display = "none";
+  document.getElementById("revision-sent").classList.add("visible");
+}
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+(function init() {
+  // Render sections
+  document.getElementById("sections-container").innerHTML =
+    CONCERN_DATA.sections.map(renderSection).join("");
+  // Populate revision checkboxes
+  renderRevisionSections();
+})();
+</script>
+</body>
+</html>
